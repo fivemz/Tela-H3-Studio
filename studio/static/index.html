@@ -2736,7 +2736,7 @@
         <div class="sub">成图可一键送去「视频换人」当角色图，或送去「视频生成」当首帧图</div>
       </div>
       <div id="stImgMedia" class="stage-media-wrap hidden" style="background:var(--soft);padding:12px;">
-        <img id="imgMainOut" style="cursor:zoom-in;border-radius:8px;" onclick="window.open(this.src,'_blank')" />
+        <img id="imgMainOut" style="cursor:zoom-in;border-radius:8px;" title="点击查看大图" onclick="previewBySrc(this.src, this.dataset.name || decodeURIComponent(this.src.split('/').pop() || ''))" />
       </div>
       <details class="fold stage-params-fold hidden" id="stParamsFold-image">
         <summary><span>生成参数</span><span class="sub mono" id="stParamsBrief-image"></span></summary>
@@ -2751,7 +2751,13 @@
           <strong style="font-size:14.5px;">原生高清超分舞台</strong>
           <span class="sub mono" id="stUpMeta" style="margin-left:8px;"></span>
         </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <div class="seg hidden" id="upCmpSeg" style="padding:2px;">
+            <button class="seg-item" id="upm-side" style="padding:3px 9px;font-size:12px;" onclick="setUpscaleStage('side')">并排对比</button>
+            <button class="seg-item" id="upm-curt" style="padding:3px 9px;font-size:12px;" onclick="setUpscaleStage('curtain')">拖拽卷帘</button>
+            <button class="seg-item" id="upm-xray" style="padding:3px 9px;font-size:12px;" onclick="setUpscaleStage('xray')">透视对比</button>
+          </div>
+          <button type="button" class="btn btn-sm hidden" id="stUpFs" onclick="toggleUpscaleFullscreen()" title="全屏对比（全屏下默认拖拽卷帘）">⤢ 全屏对比</button>
           <button class="btn btn-sm hidden" id="stUpReuse" onclick="reuseActiveStageMeta()">复用参数</button>
           <button class="btn btn-sm hidden" id="stUpAgain" onclick="handoffActiveToUpscale()">继续再超分</button>
           <button type="button" class="btn btn-sm hidden" id="stUpClear" onclick="clearActiveStage()" title="仅清空右侧预览区，不删除本地文件">清除预览</button>
@@ -2760,11 +2766,89 @@
       </div>
       <div id="stUpEmpty" class="empty-stage">
         <div style="font-weight:700;color:var(--ink-2);">RelayVSR &amp; SeedVR2 原生 C++/CUDA 2D/3D 视频与图像高清超分</div>
-        <div class="sub">支持独立超分任何本地视频/照片，或从画廊一键发送成片继续 2×/4× 放大</div>
+        <div class="sub">支持独立超分任何本地视频/照片，支持原素材/成片并排、拖拽卷帘与透视对比</div>
       </div>
-      <div id="stUpMedia" class="stage-media-wrap hidden" style="background:var(--soft);padding:12px;">
-        <img id="imgUpOut" class="hidden" style="cursor:zoom-in;border-radius:8px;" onclick="window.open(this.src,'_blank')" />
-        <video id="vidUpOut" class="hidden" controls playsinline></video>
+      <div id="stUpMedia" class="hidden">
+        <div id="up-single-box" class="stage-media-wrap" style="background:var(--soft);padding:12px;">
+          <img id="imgUpOut" class="hidden" style="cursor:zoom-in;border-radius:8px;" title="点击查看大图" onclick="previewBySrc(this.src, this.dataset.name || decodeURIComponent(this.src.split('/').pop() || ''))" />
+          <video id="vidUpOut" class="hidden" controls playsinline></video>
+        </div>
+        <div id="up-cmp-box" class="hidden">
+          <div class="up-fs-toolbar">
+            <button type="button" class="seg-item" id="upfs-side" onclick="setUpscaleStage('side')">并排</button>
+            <button type="button" class="seg-item" id="upfs-curt" onclick="setUpscaleStage('curtain')">拖拽卷帘</button>
+            <button type="button" class="seg-item" id="upfs-xray" onclick="setUpscaleStage('xray')">透视</button>
+            <button type="button" class="btn btn-sm" onclick="toggleUpscaleFullscreen()">退出全屏</button>
+          </div>
+          <div class="compare-split hidden" id="up-side-box">
+            <div class="compare-pane">
+              <span class="cap-pill" id="upSideOrigCap">原素材</span>
+              <img id="imgUpSideOrig" class="hidden" style="cursor:zoom-in;" title="点击放大对比（可拖动卷帘）" onclick="previewUpscaleImg(this)" />
+              <video id="vidUpSideOrig" class="hidden" muted loop playsinline></video>
+            </div>
+            <div class="compare-pane">
+              <span class="cap-pill" style="background:rgba(37,99,235,0.85);" id="upSideOutCap">超分成片</span>
+              <img id="imgUpSideOut" class="hidden" style="cursor:zoom-in;" title="点击放大对比（可拖动卷帘）" onclick="previewUpscaleImg(this)" />
+              <video id="vidUpSideOut" class="hidden" controls loop playsinline></video>
+            </div>
+          </div>
+          <div class="curtain-box hidden" id="up-curt-box" onmousemove="dragUpCurt(event)" ontouchmove="dragUpCurt(event)" onclick="dragUpCurt(event)">
+            <div class="curtain-layer">
+              <span class="cap-pill" id="upCurtOrigCap">原素材</span>
+              <img id="imgUpCurtOrig" class="hidden" />
+              <video id="vidUpCurtOrig" class="hidden" muted loop playsinline></video>
+            </div>
+            <div class="curtain-layer curtain-top" id="upCurtTop">
+              <span class="cap-pill" style="left:auto;right:10px;background:rgba(37,99,235,0.85);" id="upCurtOutCap">超分成片</span>
+              <img id="imgUpCurtOut" class="hidden" />
+              <video id="vidUpCurtOut" class="hidden" controls disablePictureInPicture loop playsinline></video>
+            </div>
+            <div class="curtain-line" id="upCurtLine"><div class="curtain-knob">↔</div></div>
+            <div class="swap-native-overlay-btns" onmousemove="event.stopPropagation()" onclick="event.stopPropagation()">
+              <button type="button" class="swap-ctrl-ico" onclick="toggleUpscaleFullscreen()" title="全屏 / 退出全屏">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="hidden" id="up-xray-box">
+            <div class="xray-box" id="upXrayCanvasBox">
+              <span class="cap-pill"><span id="upXrayOrigCapLbl">原素材</span> <span class="mono" data-i18n-skip id="upXrayOrigCap">100%</span></span>
+              <span class="cap-pill" style="left:auto;right:10px;background:rgba(37,99,235,0.85);"><span id="upXrayOutCapLbl">超分成片</span> <span class="mono" data-i18n-skip id="upXrayOutCap">50%</span></span>
+              <div class="xray-layer">
+                <img id="imgUpXrayOrig" class="hidden" style="opacity:1;" />
+                <video id="vidUpXrayOrig" class="hidden" muted loop playsinline style="opacity:1;"></video>
+              </div>
+              <div class="xray-layer">
+                <img id="imgUpXrayOut" class="hidden" style="opacity:0.5;" />
+                <video id="vidUpXrayOut" class="hidden" controls disablePictureInPicture loop playsinline style="opacity:0.5;pointer-events:auto;"></video>
+              </div>
+              <div class="swap-native-overlay-btns">
+                <button type="button" class="swap-ctrl-ico" onclick="toggleUpscaleFullscreen()" title="全屏 / 退出全屏">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="xray-ctrls">
+              <div class="xray-slider-row">
+                <span style="font-weight:600;white-space:nowrap;"><span id="upXrayOrigSliderLbl">原素材</span>透明度</span>
+                <input type="range" id="upXrayOrigRange" min="0" max="100" value="100" oninput="updateUpXrayOpacity(this)" onchange="updateUpXrayOpacity(this)" />
+                <span class="mono" data-i18n-skip id="upXrayOrigVal" style="width:36px;text-align:right;">100%</span>
+                <button type="button" class="btn btn-sm" style="padding:2px 7px;font-size:11px;" onclick="resetUpXrayOpacity('orig', this)">重置</button>
+              </div>
+              <div class="xray-slider-row">
+                <span style="font-weight:600;color:var(--blue);white-space:nowrap;">超分成片透明度</span>
+                <input type="range" id="upXrayOutRange" min="0" max="100" value="50" oninput="updateUpXrayOpacity(this)" onchange="updateUpXrayOpacity(this)" />
+                <span class="mono" data-i18n-skip id="upXrayOutVal" style="width:36px;text-align:right;color:var(--blue);">50%</span>
+                <button type="button" class="btn btn-sm" style="padding:2px 7px;font-size:11px;" onclick="resetUpXrayOpacity('out', this)">重置</button>
+              </div>
+            </div>
+          </div>
+          <div id="upSyncRow" class="hidden" style="display:flex;justify-content:center;gap:8px;margin-top:8px;">
+            <button class="btn btn-sm" onclick="syncPlayUpscale(true)">同步播放</button>
+            <button class="btn btn-sm" onclick="syncPlayUpscale(false)">同步暂停</button>
+            <button class="btn btn-sm" onclick="syncResetUpscale()">归零对齐</button>
+          </div>
+        </div>
       </div>
       <details class="fold stage-params-fold hidden" id="stParamsFold-upscale">
         <summary><span>生成参数</span><span class="sub mono" id="stParamsBrief-upscale"></span></summary>
@@ -3692,13 +3776,27 @@
 <!-- Reference Image Lightbox -->
 <div class="lightbox" id="imgLightbox" onclick="closePreview()">
   <div class="lb-inner" onclick="event.stopPropagation()">
-    <img id="imgLightboxImg" alt="" />
+    <div class="lb-img-wrap" id="lbImgWrap">
+      <img id="imgLightboxImg" alt="" draggable="false" />
+      <img id="imgLightboxCmpOrig" class="hidden" alt="" draggable="false" />
+      <div id="lbCmpLine" class="lb-cmp-line hidden" onpointerdown="lbCmpDown(event)" onpointermove="lbCmpMove(event)" onpointerup="lbCmpUp(event)" onpointercancel="lbCmpUp(event)" onclick="event.stopPropagation()">
+        <div class="lb-cmp-bar"></div>
+        <div class="curtain-knob">↔</div>
+      </div>
+    </div>
+    <span class="cap-pill lb-cmp-cap hidden" id="lbCmpOrigCap" style="top:18px;left:22px;">原图</span>
+    <span class="cap-pill lb-cmp-cap hidden" id="lbCmpOutCap" style="top:18px;left:auto;right:22px;background:rgba(37,99,235,0.85);">超分成片</span>
     <div class="lb-bar">
-      <span class="mono" id="imgLightboxName" data-i18n-skip style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+      <span class="mono" id="imgLightboxName" data-i18n-skip></span>
+      <span class="sub" id="lbHint">点击/滚轮缩放 · 拖动平移</span>
+      <button type="button" class="btn btn-sm" title="缩小" onclick="lbZoomBy(0.8)">−</button>
+      <button type="button" class="btn btn-sm" title="放大" onclick="lbZoomBy(1.25)">+</button>
+      <button type="button" class="btn btn-sm" title="重置为 1:1" onclick="lbReset()">1:1</button>
       <button type="button" class="btn btn-sm" onclick="closePreview()" data-i18n-key="action.close">关闭</button>
     </div>
   </div>
 </div>
+
 
 <script type="importmap">
 {

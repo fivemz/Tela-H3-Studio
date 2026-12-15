@@ -59,6 +59,7 @@ from studio.services.media_gallery import (
     list_gallery_items,
     toggle_gallery_star_service,
     upload_media_file,
+    upscale_source_file,
 )
 
 router = APIRouter()
@@ -341,6 +342,12 @@ def api_gallery_delete(req: DeleteGalleryReq) -> dict[str, Any]:
     return delete_gallery_item(req)
 
 
+@router.get("/api/upscale-source")
+def api_upscale_source(rel: str = ""):
+    src = upscale_source_file(rel)
+    return FileResponse(str(src), filename=src.name)
+
+
 @router.post("/api/open-folder")
 def api_open_folder() -> dict[str, Any]:
     os_mod = app_attr("os", os)
@@ -380,4 +387,5 @@ __all__ = [
     "favicon_ico",
     "index_page",
     "router",
+    "api_upscale_source",
 ]

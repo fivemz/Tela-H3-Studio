@@ -1502,7 +1502,7 @@ def list_gallery_items(
                 meta_obj.get("created_at")
                 or datetime.datetime.fromtimestamp(st_stat.st_mtime).isoformat(timespec="seconds")
             )
-            folder_items.append({
+            item = {
                 "kind": item_kind,
                 "name": p.name,
                 "rel": rel_posix,
@@ -1522,7 +1522,23 @@ def list_gallery_items(
                 "aspect": g_aspect,
                 "orientation": g_orient,
                 "meta": meta_obj,
-            })
+            }
+            if item_kind == "upscale":
+                # Before/after compare source: the original input recorded in the upscale meta.
+                inp = str(params_meta.get("input_path") or "").strip()
+                if inp:
+                    try:
+                        src_p = Path(inp).resolve()
+                        if src_p.is_file() and src_p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".mp4", ".mov", ".mkv", ".webm", ".avi"):
+                            try:
+                                src_rel = src_p.relative_to(out_dir.resolve()).as_posix()
+                                item["source_url"] = f"/outputs/{src_rel}"
+                            except ValueError:
+                                item["source_url"] = f"/api/upscale-source?rel={quote(rel_posix)}"
+                            item["source_name"] = src_p.name
+                    except OSError:
+                        pass
+            folder_items.append(item)
         folder_items.sort(key=lambda x: x["mtime"], reverse=True)
         items.extend(folder_items[:per_kind_limit])
     items.sort(key=lambda x: x["mtime"], reverse=True)
@@ -1804,6 +1820,31 @@ def concat_storyboard_service(req: StoryboardConcatReq) -> dict[str, Any]:
     }
 
 
+def upscale_source_file(rel: str = "") -> Path:
+    """Resolve the original input media recorded in an upscale output's meta (before/after compare)."""
+    out_dir = Path(app_attr("OUTPUT_DIR", OUTPUT_DIR))
+    target_rel = (rel or "").strip()
+    if not target_rel or ".." in target_rel or target_rel.startswith(("/", "\\")) or Path(target_rel).is_absolute():
+        raise HTTPException(status_code=400, detail="无效的文件名")
+    base_dir = (out_dir / "upscales").resolve()
+    out_path = (base_dir / target_rel).resolve()
+    if not out_path.is_relative_to(base_dir) or not out_path.is_file():
+        raise HTTPException(status_code=404, detail="找不到指定超分作品")
+    meta_file = out_path.with_suffix(".meta.json")
+    try:
+        meta = json.loads(meta_file.read_text(encoding="utf-8"))
+    except Exception:
+        meta = {}
+    params = meta.get("params") if isinstance(meta.get("params"), dict) else {}
+    inp = str(params.get("input_path") or "").strip()
+    if not inp:
+        raise HTTPException(status_code=404, detail="该超分作品没有记录输入素材")
+    src = Path(inp).resolve()
+    if not src.is_file() or src.suffix.lower() not in (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".mp4", ".mov", ".mkv", ".webm", ".avi"):
+        raise HTTPException(status_code=404, detail="输入素材不存在或类型不支持")
+    return src
+
+
 __all__ = [
     "_CPU_LAST",
     "_GALLERY_STARS_LOCK",
@@ -1854,4 +1895,5 @@ __all__ = [
     "list_gallery_items",
     "toggle_gallery_star_service",
     "upload_media_file",
+    "upscale_source_file",
 ]

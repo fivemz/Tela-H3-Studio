@@ -152,6 +152,7 @@ from studio.services.media_gallery import (
     list_gallery_items,
     toggle_gallery_star_service,
     upload_media_file,
+    upscale_source_file,
 )
 from studio.services.model_env_ops import (
     FFMPEG_FULL_WINDOWS_SOURCES,
@@ -358,6 +359,7 @@ __all__ = [
     "run_llm_models",
     "run_llm_test",
     "run_polish_prompt",
+    "upscale_source_file",
     "run_swap_watch_prompt",
     "save_settings_service",
     "scan_model_directory_service",
