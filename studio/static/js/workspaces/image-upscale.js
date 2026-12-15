@@ -12,6 +12,7 @@ import {
   getActiveCanvasSize,
   _refreshCustomSizeUi,
   buildThumbUrl,
+  refreshResolutionLabels,
 } from '../core/binding-actions.js';
 import { callApiJson } from '../core/api-stream.js';
 import {
@@ -77,8 +78,12 @@ export function syncImgField(field, val) {
   }
 
   const sz = getActiveCanvasSize('image');
+  const srcFollow = state.image.aspect === 'source' || state.image.mp === 'source';
   document.getElementById('bImgSizePill').textContent = sz;
-  document.getElementById('pImgSizePill').textContent = `${state.image.aspect === 'custom' ? '自定义' : `${state.image.aspect} · ${state.image.mp.toUpperCase()}`} (${sz})`;
+  document.getElementById('pImgSizePill').textContent = srcFollow
+    ? '跟随参考图比例/像素'
+    : `${state.image.aspect === 'custom' ? '自定义' : `${state.image.aspect} · ${state.image.mp.toUpperCase()}`} (${sz})`;
+  refreshResolutionLabels();
   _refreshCustomSizeUi('image');
   _refreshChainedUpscaleUi('image');
   invokeAction('schedulePreview');

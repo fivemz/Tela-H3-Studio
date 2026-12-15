@@ -64,6 +64,11 @@ from studio.compilers.media_grid import (
     validate_knots_csv,
 )
 from studio.compilers.pipelines import (
+    SOURCE_SIZE_ASPECTS,
+    SOURCE_SIZE_MPS,
+    _grid_size_for_source,
+    _source_reference_dimensions,
+    resolve_image_render_size,
     TASK_COMPILER_REGISTRY,
     compile_image_plan,
     compile_swap_plan,
@@ -243,6 +248,7 @@ __all__ = [
     "recommend_long_video_beats",
     "resolve_auto_checkpoint_and_lora",
     "resolve_dwd_adapter",
+    "resolve_image_render_size",
     "resolve_image_size",
     "resolve_video_size",
     "seconds_to_h3_frames",
@@ -251,4 +257,6 @@ __all__ = [
     "snap_h3_window_frames",
     "snap_h3_window_overlap",
     "validate_knots_csv",
+    "SOURCE_SIZE_ASPECTS",
+    "SOURCE_SIZE_MPS",
 ]

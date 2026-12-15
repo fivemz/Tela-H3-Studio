@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
+import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -2494,6 +2495,129 @@ def compile_swap_plan(
     )
 
 
+SOURCE_SIZE_ASPECTS = {"source", "auto", "original", "原图"}
+SOURCE_SIZE_MPS = {"source", "auto", "original", "原图"}
+
+
+def _grid_size_for_source(w: int, h: int) -> tuple[int, int]:
+    """Map a source size onto tela's 32-pixel grid while keeping the aspect ratio.
+
+    tela refuses inpaint canvas output whose size is not a positive multiple of
+    32, so odd source sizes (e.g. 295x413) are rendered on the nearest grid at
+    least as large as the source and Lanczos-scaled back afterwards.
+    """
+    if w % 32 == 0 and h % 32 == 0:
+        return w, h
+    target = w / float(h)
+    max_px = 16_820_000.0
+    base_n = max(1, int(math.ceil(h / 32.0)))
+
+    def pick(n_lo: int, n_hi: int) -> tuple[float, int, int] | None:
+        best: tuple[float, int, int] | None = None
+        for n in range(max(1, n_lo), n_hi + 1):
+            gh = 32 * n
+            gw = 32 * max(1, int(round(n * target)))
+            if gw * gh > max_px:
+                continue
+            err = abs(gw / float(gh) - target) / target
+            if best is None or err < best[0] - 1e-9 or (abs(err - best[0]) <= 1e-9 and gh < best[1]):
+                best = (err, gh, gw)
+        return best
+
+    # Prefer at least the source height (never silently downscale) and keep the
+    # upscale modest (≤1.5× linear); only fall back below it when the 16.8 MP
+    # ceiling leaves no room above.
+    best = pick(base_n, base_n + max(8, base_n // 2)) or pick(max(1, base_n - 64), base_n - 1)
+    if best is None:
+        return 32 * max(1, int(round(base_n * target))), 32 * base_n
+    return best[2], best[1]
+
+
+def _source_reference_dimensions(req: "ImageGenReq") -> tuple[int, int] | None:
+    """Return (width, height) of the canvas/base image first, else the first reference image."""
+    candidates: list[str] = []
+    try:
+        canvas = (getattr(req, "canvas_path", "") or "").strip()
+        if canvas:
+            candidates.append(canvas)
+        candidates.extend(getattr(req, "ref_images", None) or [])
+        candidates.append(getattr(req, "ref_image", "") or "")
+    except Exception:
+        return None
+    for raw in candidates:
+        if not raw or not str(raw).strip():
+            continue
+        path_str = _split_ref_item_spec(str(raw).strip())[0]
+        p = Path(path_str)
+        if not p.is_file():
+            continue
+        meta = probe_media_file(p)
+        w, h = int(meta.get("width") or 0), int(meta.get("height") or 0)
+        if w >= 64 and h >= 64:
+            return w, h
+    return None
+
+
+def resolve_image_render_size(req: "ImageGenReq") -> tuple[str, tuple[int, int] | None, bool]:
+    """Resolve image render size, optionally following the reference image.
+
+    Returns (render_size, source_size, resize_back_to_source). Aspect ratio and
+    total pixels can each follow the source independently; render dimensions stay
+    on the 32-pixel grid, then the finished still is Lanczos-scaled back to the
+    exact source width/height when both controls follow the source.
+    """
+    src = _source_reference_dimensions(req)
+    canvas_raw = (getattr(req, "canvas_path", "") or "").strip()
+    if canvas_raw:
+        canvas_path = Path(_split_ref_item_spec(canvas_raw)[0])
+        if canvas_path.is_file():
+            cmeta = probe_media_file(canvas_path)
+            cw, ch = int(cmeta.get("width") or 0), int(cmeta.get("height") or 0)
+            if cw >= 64 and ch >= 64:
+                gw, gh = _grid_size_for_source(cw, ch)
+                return f"{gw}x{gh}", (cw, ch), (gw != cw or gh != ch)
+    aspect = (getattr(req, "aspect", "") or "").strip().lower()
+    mp = (getattr(req, "megapixels", "") or "").strip().lower()
+    aspect_src = aspect in SOURCE_SIZE_ASPECTS
+    mp_src = mp in SOURCE_SIZE_MPS
+    if not aspect_src and not mp_src:
+        return resolve_image_size(getattr(req, "aspect", ""), getattr(req, "megapixels", ""), getattr(req, "size", "")), src, False
+    if src is None:
+        return resolve_image_size(getattr(req, "aspect", ""), getattr(req, "megapixels", ""), getattr(req, "size", "")), None, False
+    sw, sh = src
+    max_px = 16_820_000.0
+    if aspect_src:
+        g = math.gcd(sw, sh)
+        p, q = sw // g, sh // g
+        if (32 * p) * (32 * q) > max_px:
+            # Source ratio has no small integer form (e.g. 295x413): approximate on the 32-pixel grid.
+            gw, gh = _grid_size_for_source(sw, sh)
+            p, q = max(1, gw // 32), max(1, gh // 32)
+    else:
+        try:
+            a, b = aspect.split(":", 1)
+            p, q = int(a), int(b)
+            if p <= 0 or q <= 0:
+                raise ValueError
+        except Exception:
+            p, q = 9, 16
+    if mp_src:
+        target_px = float(sw * sh)
+    else:
+        m_mp = re.match(r"([\d.]+)", mp)
+        target_px = float(m_mp.group(1)) * 1_000_000.0 if m_mp else 4_000_000.0
+    px0 = float((32 * p) * (32 * q))
+    scale = max(1, int(math.ceil(math.sqrt(target_px / px0))))
+    min_side = min(32 * p, 32 * q)
+    if min_side * scale < 256:
+        scale = max(scale, int(math.ceil(256.0 / min_side)))
+    while scale > 1 and (32 * p * scale) * (32 * q * scale) > max_px:
+        scale -= 1
+    w, h = 32 * p * scale, 32 * q * scale
+    exact = aspect_src and mp_src and (sw * sh <= max_px) and (w != sw or h != sh)
+    return f"{w}x{h}", src, exact
+
+
 def compile_image_plan(
     req: "ImageGenReq",
     cfg: dict[str, Any],
@@ -2519,7 +2643,12 @@ def compile_image_plan(
     gpu_limit = ctx.gpu_limit
     tela_caps_img, ram_flags_img = _resolve_compiler_doctor_and_caps(cfg, doc, tela_ver)
 
+    source_dims: tuple[int, int] | None = None
     size = resolve_image_size(req.aspect, req.megapixels, req.size)
+    if ((req.aspect or "").strip().lower() in SOURCE_SIZE_ASPECTS
+            or (req.megapixels or "").strip().lower() in SOURCE_SIZE_MPS
+            or (req.canvas_path or "").strip()):
+        size, source_dims, _resize_to_source = resolve_image_render_size(req)
     tw, th = [int(x) for x in size.split("x")]
 
     submode = (req.image_submode or "standard").strip().lower()
@@ -2592,6 +2721,11 @@ def compile_image_plan(
         tela_caps=ctx.raw_doc_caps,
     )
 
+    if (source_dims is None and not is_preview
+            and ((req.aspect or "").strip().lower() in SOURCE_SIZE_ASPECTS
+                 or (req.megapixels or "").strip().lower() in SOURCE_SIZE_MPS)):
+        _add_conflict(conflicts, cid="source_size_requires_ref", layer="L1", severity="error", hard=True,
+                      message="跟随原图比例/像素需要先上传一张参考图。")
     if (req.aspect or "").strip().lower() == "custom" and (tw * th) / 1_000_000.0 > 16.8:
         _add_conflict(
             conflicts,
@@ -3044,4 +3178,9 @@ __all__ = [
     "compile_swap_plan",
     "compile_upscale_plan",
     "compile_video_plan",
+    "SOURCE_SIZE_ASPECTS",
+    "SOURCE_SIZE_MPS",
+    "_grid_size_for_source",
+    "_source_reference_dimensions",
+    "resolve_image_render_size",
 ]

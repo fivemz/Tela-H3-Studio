@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import secrets
 import shutil
+import subprocess
 import sys
 from typing import Any, Callable
 import uuid
@@ -33,6 +34,7 @@ from studio.compilers.media_grid import (
     seconds_to_h3_frames,
 )
 from studio.compilers.pipelines import (
+    resolve_image_render_size,
     compile_image_plan,
     compile_swap_plan,
     compile_upscale_plan,
@@ -566,9 +568,10 @@ def _worker_gen_image(
 ) -> dict[str, Any]:
     doc = app_attr("_refresh_doc_if_queued_stale", _refresh_doc_if_queued_stale)(cfg, doc)
     run_req, actual_seed, orig_seed = _prepare_worker_seed(req, requested_seed)
-    size = resolve_image_size(req.aspect, req.megapixels, req.size)
+    size, source_dims, resize_to_source = resolve_image_render_size(req)
     ts = datetime.datetime.now().strftime("%m%d_%H%M%S")
-    auto_name = f"img_{ts}_{size}.png"
+    name_size = f"{source_dims[0]}x{source_dims[1]}" if (resize_to_source and source_dims) else size
+    auto_name = f"img_{ts}_{name_size}.png"
     out_path, out_rel, out_url = _resolve_worker_output_target("images", req.out_name, auto_name, ".png")
 
     refs = [r.strip() for r in req.ref_images if r.strip()]
@@ -639,6 +642,30 @@ def _worker_gen_image(
         str(eff.get("upscaler_family") or ""),
     )
     el_sec_img, el_txt_img = app_attr("_current_task_elapsed", _current_task_elapsed)()
+    if resize_to_source and source_dims:
+        sw, sh = source_dims
+        ffmpeg = find_tool("ffmpeg")
+        if ffmpeg:
+            tmp_fit = out_path.with_name(f"{out_path.stem}_srcfit{out_path.suffix}")
+            try:
+                subprocess.run(
+                    [ffmpeg, "-y", "-v", "error", "-i", str(out_path),
+                     "-vf", f"scale={sw}:{sh}:flags=lanczos", str(tmp_fit)],
+                    capture_output=True,
+                    timeout=120,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0,
+                )
+                if tmp_fit.is_file() and tmp_fit.stat().st_size > 0:
+                    os.replace(tmp_fit, out_path)
+                    if tasks is not None:
+                        tasks.log(f"已按原图像素输出：{sw}×{sh}（渲染网格 {size} → Lanczos 缩回）")
+                    actual_size = f"{sw}x{sh}"
+                else:
+                    tmp_fit.unlink(missing_ok=True)
+            except Exception as exc:
+                tmp_fit.unlink(missing_ok=True)
+                if tasks is not None:
+                    tasks.log(f"缩回原图像素失败，保留 {size} 输出：{exc}")
     app_attr("_write_output_meta", _write_output_meta)(out_path, {
         "kind": "image",
         "created_at": datetime.datetime.now().isoformat(timespec="seconds"),
@@ -649,6 +676,8 @@ def _worker_gen_image(
         "used_h3_image_dit": is_h3_img,
         "size": actual_size,
         "base_size": size,
+        "source_size": f"{source_dims[0]}x{source_dims[1]}" if source_dims else "",
+        "resized_to_source": resize_to_source,
         "upscaler": str(eff.get("upscaler") or ""),
         "upscaler_family": str(eff.get("upscaler_family") or ""),
         "dials": list(eff.get("dials") or []),

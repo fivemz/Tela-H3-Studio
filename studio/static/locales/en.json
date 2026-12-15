@@ -4963,5 +4963,19 @@
   "队列任务已完成": "Queue tasks completed",
   "队列任务已结束": "Queue finished",
   "霓虹雨夜反光": "neon rain reflections",
-  "项失败": "failed"
+  "项失败": "failed",
+  "像素": "pixels",
+  "像素需要先上传一张参考图": "requires uploading a reference image first",
+  "原图": "original image",
+  "原图像素": "original image pixels",
+  "原图比例": "original image aspect ratio",
+  "已按原图像素输出": "Exported at original image pixel size",
+  "渲染网格": "render grid",
+  "缩回": "scaled back",
+  "缩回原图像素失败": "Failed to scale back to original image pixels",
+  "跟随原图": "Follow original",
+  "跟随原图比例": "Follow original aspect ratio",
+  "跟随参考图比例": "Follow reference aspect ratio",
+  "跟随底图": "Follow source image",
+  "输出": "output"
 }

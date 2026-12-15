@@ -3,7 +3,7 @@
  * ========================================================================== */
 
 import { state, PIKA_6STEP_KNOTS } from '../core/store-schema.js';
-import { esc, numOr, toast, setFieldHint, registerActions, invokeAction, secToFrames, getActiveCanvasSize, _refreshCustomSizeUi, buildThumbUrl } from '../core/binding-actions.js';
+import { esc, numOr, toast, setFieldHint, registerActions, invokeAction, secToFrames, getActiveCanvasSize, _refreshCustomSizeUi, buildThumbUrl, refreshResolutionLabels } from '../core/binding-actions.js';
 import { callApiJson, callStartTaskWatch } from '../core/api-stream.js';
 import { _refreshChainedUpscaleUi, expandStep, getSwapCtaLabel, inferLoraFamilyJs, inferVideoTargetRoleJs, refreshCompatibilitySelects, refreshOom, renderExtraLoras, setMode, syncSearchSelect, syncSparkReblockReuse, updateStepSummaries } from '../components/shared-panels.js';
 import { _dropDimPill, _normalizeRefmodItems, _refChipOrdHtml, attachRefReorderHandlers, buildSwapTemplateText, captureDraftPrompt, openRefmodModal, pickFile, renderSwapAiInputsSummary, renderSwapExtraList, renderSwapExtras, resolveSwapExtraRoles, syncSwapExtraRole, thumbAttrs } from '../components/media-prompt.js';
@@ -196,6 +196,7 @@ export function syncSwapField(field, val) {
   const px = getActiveCanvasSize('swap');
   document.getElementById('bSwapPxLbl').textContent = px;
   document.getElementById('pSwapSizePill').textContent = `${state.swap.aspect === 'auto' ? '自动(' + aspShow + ')' : (state.swap.aspect === 'custom' ? '自定义' : aspShow)} · ${px}`;
+  refreshResolutionLabels();
   _refreshCustomSizeUi('swap');
   updateSwapPinsHint();
   updateSwapCustomPreview();
@@ -1110,6 +1111,7 @@ export function syncVidField(field, val, opts = {}) {
   if (bSnap) bSnap.textContent = `→ ${f}f (${realSec}s)`;
   document.getElementById('pvGeoInfo').textContent = `${sz} · ${state.video.aspect === 'custom' ? '自定义' : state.video.mp + 'MP'} · ${f} 帧 (${realSec}s)`;
   document.getElementById('pVidCustomFramesLbl').textContent = `目标 ${state.video.seconds}s → 贴合最近 17k+5 网格：${f} 帧 (实际 ${realSec}s)`;
+  refreshResolutionLabels();
   _refreshCustomSizeUi('video');
   _refreshChainedUpscaleUi('video');
   invokeAction('schedulePreview');

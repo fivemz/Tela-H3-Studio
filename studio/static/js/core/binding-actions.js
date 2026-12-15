@@ -199,7 +199,51 @@ export function getVideoSize(asp, mp) {
 }
 
 export function getImageSize(asp, mp) {
+  if (asp === 'source' || mp === 'source') return '跟随原图';
   return IMAGE_SIZES[`${asp}|${mp}`] || '1536x2720';
+}
+
+export function fmtDims(size) {
+  return String(size || '').replace('x', '×');
+}
+
+export function refreshResolutionLabels() {
+  for (const id of ['bVidMp', 'pVidMp']) {
+    const sel = document.getElementById(id);
+    if (!sel || !sel.options) continue;
+    for (const opt of Array.from(sel.options)) {
+      if (!opt || !opt.dataset) continue;
+      if (!opt.dataset.baseLabel) opt.dataset.baseLabel = opt.textContent;
+      const dims = (VIDEO_SIZES[opt.value] || {})[state.video.aspect];
+      opt.textContent = dims ? `${fmtDims(dims)} · ${opt.dataset.baseLabel}` : opt.dataset.baseLabel;
+    }
+  }
+  for (const id of ['bImgMp', 'pImgMp']) {
+    const sel = document.getElementById(id);
+    if (!sel || !sel.options) continue;
+    for (const opt of Array.from(sel.options)) {
+      if (!opt || !opt.dataset) continue;
+      if (!opt.dataset.baseLabel) opt.dataset.baseLabel = opt.textContent;
+      const dims = IMAGE_SIZES[`${state.image.aspect}|${opt.value}`];
+      const srcFollow = state.image.aspect === 'source' || opt.value === 'source';
+      opt.textContent = dims
+        ? `${fmtDims(dims)} · ${opt.dataset.baseLabel}`
+        : (srcFollow && opt.value !== 'source' ? `${opt.dataset.baseLabel} · 跟随原图` : opt.dataset.baseLabel);
+    }
+  }
+  const swapAspect = state.swap.aspect === 'auto'
+    ? (state.swap.vidMeta?.suggested_aspect || '9:16')
+    : state.swap.aspect;
+  for (const id of ['bSwapMp', 'pSwapMp']) {
+    const sel = document.getElementById(id);
+    if (!sel || !sel.options) continue;
+    for (const opt of Array.from(sel.options)) {
+      if (!opt || !opt.dataset) continue;
+      if (!opt.dataset.baseLabel) opt.dataset.baseLabel = opt.textContent;
+      const dims = (VIDEO_SIZES[opt.value] || {})[swapAspect];
+      opt.textContent = dims ? `${fmtDims(dims)} · ${opt.dataset.baseLabel}` : opt.dataset.baseLabel;
+    }
+  }
 }
 
 export function align32Js(v, minSide = 256, maxSide = 2560) {
@@ -540,6 +584,8 @@ registerActions({
   secToFrames,
   getVideoSize,
   getImageSize,
+  fmtDims,
+  refreshResolutionLabels,
   align32Js,
   _parseSizePairJs,
   getActiveCanvasSize,
