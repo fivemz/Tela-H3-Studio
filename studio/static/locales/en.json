@@ -4963,5 +4963,6 @@
   "队列任务已完成": "Queue tasks completed",
   "队列任务已结束": "Queue finished",
   "霓虹雨夜反光": "neon rain reflections",
-  "项失败": "failed"
+  "项失败": "failed",
+  "原生底模": "native base model"
 }

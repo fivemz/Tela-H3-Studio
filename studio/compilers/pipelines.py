@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
+import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -1569,6 +1570,7 @@ def compile_video_plan(
             "ckpt_precision": infer_ckpt_precision(effective_ckpt),
             "lora": effective_lora,
             "lora_family": infer_lora_family(effective_lora),
+            "step_desc": _step_desc_from_cmd(cmd),
             "extra_loras": [{"file": x["file"], "strength": x["strength"], "mode": x["mode"]} for x in vid_extra_loras],
             "dwd_adapter": resolved_dwd,
             "video_submode": submode,
@@ -2494,6 +2496,20 @@ def compile_swap_plan(
     )
 
 
+def _step_desc_from_cmd(cmd: list[str]) -> str:
+    """Best-effort human-readable step count from the built tela command."""
+    try:
+        if "--steps" in cmd:
+            return f"{cmd[cmd.index('--steps') + 1]}步"
+        if "--knots" in cmd:
+            pts = [x for x in re.split(r"[,\s，]+", cmd[cmd.index('--knots') + 1]) if x]
+            if len(pts) >= 2:
+                return f"{len(pts) - 1}步(Sigmas)"
+    except Exception:
+        pass
+    return "自动步"
+
+
 def compile_image_plan(
     req: "ImageGenReq",
     cfg: dict[str, Any],
@@ -3044,4 +3060,5 @@ __all__ = [
     "compile_swap_plan",
     "compile_upscale_plan",
     "compile_video_plan",
+    "_step_desc_from_cmd",
 ]

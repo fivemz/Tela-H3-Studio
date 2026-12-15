@@ -917,7 +917,9 @@ export function updateStepSummaries() {
   const pvSteps = Number(document.getElementById('pvSteps')?.value || 0);
   const pvKnotsRaw = (document.getElementById('pvKnots')?.value || '').trim();
   const pvKnotPts = pvKnotsRaw ? pvKnotsRaw.split(/[\s,，]+/).filter(Boolean).length : 0;
-  const pvStepTxt = pvKnotPts >= 2 ? `${pvKnotPts - 1}步(Sigmas)` : (pvSteps > 0 ? `${pvSteps}步` : '自动步');
+  const recipeSteps = Number(activeR?.params?.steps || 0);
+  const planStep = task === 'video' ? String(lastPreviewPlan?.effective?.step_desc || '') : '';
+  const pvStepTxt = pvKnotPts >= 2 ? `${pvKnotPts - 1}步(Sigmas)` : (pvSteps > 0 ? `${pvSteps}步` : (recipeSteps > 0 ? `${recipeSteps}步(配方)` : (planStep && planStep !== '自动步' ? `${planStep}(自动)` : '自动步')));
   const pvCfg = document.getElementById('pvCfg')?.value || '1.0';
   setCardSummary('pv-4', `${pvSamp} · ${pvStepTxt} · CFG ${pvCfg}`);
   const vidPipe = _calcPipelineSizeInfo('video');

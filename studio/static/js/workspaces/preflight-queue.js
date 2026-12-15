@@ -32,7 +32,7 @@ import {
 import {
   _shotBaseName, aiVideoPrompt, applyFieldHighlights, clearVidDub, clearVidExtend, drawSig,
   enforceManualFoolproofing, onVidDurPreset, resolveSwapExtraRoles, setSwapEngine, setVidSubmode, syncBeginnerRecipeSelect,
-  syncExtendField, syncSwapField, syncVidField, toggleExpertOverride, updateBeginnerSyncBanner,
+  syncExtendField, syncSwapField, syncVidField, toggleExpertOverride, updateBeginnerSyncBanner, updateAutoRecipeLabel,
 } from './video-swap.js';
 import {
   applyMetaParamsToWorkspace, extractLastFrameToVideo, syncGalleryForCompletedTask,
@@ -1115,6 +1115,7 @@ export function renderConflictsAndVram(plan) {
       }).join('');
     }
   }
+  updateAutoRecipeLabel();
 }
 
 export async function runLivePreview() {
@@ -1167,6 +1168,7 @@ export function openPreflightModal(plan) {
         ...(eff.ref_cache && eff.ref_cache !== 'off' ? [`RefCache: ${eff.ref_cache}`] : []),
         `底座: ${eff.checkpoint || 'auto'}`,
         `LoRA: ${eff.lora || 'none'}`,
+        ...(eff.step_desc ? [`步数: ${eff.step_desc}`] : []),
         `画布: ${eff.size || '-'} · ${eff.frames || 1}f`,
         ...(eff.video_submode === 'shots' && eff.shots_count ? [`故事板连拍: ${eff.shots_count} 镜`] : []),
         ...((eff.refmods || []).length ? [`RefMod: ${eff.refmods.length}`] : []),

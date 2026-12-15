@@ -1115,11 +1115,33 @@ export function syncVidField(field, val, opts = {}) {
   invokeAction('schedulePreview');
 }
 
+export function autoRecipeLabel() {
+  if (task !== 'video' || !lastPreviewPlan) return '自动推荐（省心防爆）';
+  const eff = lastPreviewPlan.effective || {};
+  const lora = String(eff.lora || '');
+  const low = lora.toLowerCase();
+  let name = '';
+  if (low.includes('fl2v_turbo_8step')) name = 'LightX2V 8步';
+  else if (low.includes('anyflow')) name = 'AnyFlow2 4步';
+  else if (low.includes('pika')) name = 'Pika Flex 6步';
+  else if (low.includes('ref2v')) name = 'Ref2VA 加速流';
+  else if (lora && lora !== 'none') name = lora.replace(/\.safetensors$/i, '');
+  else name = '原生底模';
+  const steps = String(eff.step_desc || '');
+  return `自动推荐：${name}${steps && steps !== '自动步' ? ` · ${steps}` : ''}`;
+}
+
+export function updateAutoRecipeLabel() {
+  const sel = document.getElementById('bVidRecipe');
+  const opt = sel && sel.options && sel.options[0];
+  if (opt && opt.value === '') opt.textContent = autoRecipeLabel();
+}
+
 export function syncBeginnerRecipeSelect() {
   const sel = document.getElementById('bVidRecipe');
   if (!sel) return;
   const i18n = _vsGetI18n();
-  sel.innerHTML = `<option value="">自动推荐（省心防爆）</option>` +
+  sel.innerHTML = `<option value="">${esc(autoRecipeLabel())}</option>` +
     recipes.map(r => `<option value="${esc(r.id)}">${esc(r.builtin ? r.name : i18n.protect(r.name))}${r.builtin ? '' : ' [自定义]'}</option>`).join('');
   sel.value = activeRecipeId && recipes.some(r => r.id === activeRecipeId) ? activeRecipeId : '';
 }
@@ -1762,5 +1784,5 @@ registerActions({
   applyFieldHighlights, snapWindowInputs, toggleExpertOverride, onVidDurPreset, syncVidField, syncBeginnerRecipeSelect, updateBeginnerSyncBanner, onBeginnerRecipeChange,
   resetVideoToAuto, resetBeginnerAuto, drawSig, renderVidDrops, renderShotsGlobalRefs, removeShotsGlobalRef, removeShotRef, clearVidFrame, renderVidMultiList, _shotBaseName,
   _parseShotRefmodItem, clearShotFrame, addShotRefmod, setShotRefmodStrength, syncShotField, removeShotRefmod, renderShotCards, chainPrevShotLastFrame, renderSingleShot,
-  concatRenderedShots, addShotCard, importShotsJsonDialog, triggerStoryboardDetectCuts, applyDetectedCutsFromVideo, aiVideoPrompt, insertCutSymbol, fillVidTemplate,
+  concatRenderedShots, addShotCard, importShotsJsonDialog, triggerStoryboardDetectCuts, applyDetectedCutsFromVideo, aiVideoPrompt, insertCutSymbol, autoRecipeLabel, updateAutoRecipeLabel, fillVidTemplate,
 });

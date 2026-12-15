@@ -64,6 +64,7 @@ from studio.compilers.media_grid import (
     validate_knots_csv,
 )
 from studio.compilers.pipelines import (
+    _step_desc_from_cmd,
     TASK_COMPILER_REGISTRY,
     compile_image_plan,
     compile_swap_plan,
@@ -251,4 +252,5 @@ __all__ = [
     "snap_h3_window_frames",
     "snap_h3_window_overlap",
     "validate_knots_csv",
+    "_step_desc_from_cmd",
 ]

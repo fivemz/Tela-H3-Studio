@@ -33,6 +33,7 @@ from studio.compilers.media_grid import (
     seconds_to_h3_frames,
 )
 from studio.compilers.pipelines import (
+    _step_desc_from_cmd,
     compile_image_plan,
     compile_swap_plan,
     compile_upscale_plan,
@@ -912,7 +913,8 @@ def _worker_gen_video(
         if tasks is not None:
             if eff["use_window"]:
                 tasks.log(f"▶ 启用长视频 Context Window 分窗渲染 (窗口={eff['window_frames']}帧, 重叠={eff['window_overlap']}帧)")
-            tasks.log(f"执行视频渲染 (子模式={submode}, 底座={effective_ckpt}, 尺寸={target_size}, 目标={req.seconds:g}秒 → 对齐 {frames}帧/{frames/24.0:.2f}秒) ...")
+            _step_desc = str(eff.get("step_desc") or _step_desc_from_cmd(plan["cmd"]))
+            tasks.log(f"执行视频渲染 (子模式={submode}, 底座={effective_ckpt}, 尺寸={target_size}, 目标={req.seconds:g}秒 → 对齐 {frames}帧/{frames/24.0:.2f}秒 · {_step_desc}) ...")
             tasks.log(f"实际随机种子：{actual_seed}" if orig_seed < 0 else f"固定种子：{actual_seed}")
 
         rc = _execute_planned_tela_cmds(
@@ -1599,7 +1601,19 @@ def _render_task_base_title(kind: str, req: Any) -> str:
             frames = seconds_to_h3_frames(req.seconds)
             return f"视频无缝续写 ({req.seconds:g}秒 · {frames}帧)"
         frames = seconds_to_h3_frames(req.seconds)
-        return f"生成 {req.seconds:g} 秒 ({frames}帧) 有声视频"
+        step_tag = ""
+        try:
+            raw_knots = str(getattr(req, "knots", "") or "").strip()
+            knot_pts = [p for p in re.split(r"[,\s，]+", raw_knots) if p]
+            if len(knot_pts) >= 2:
+                step_tag = f" · {len(knot_pts) - 1}步(Sigmas)"
+            else:
+                st = int(getattr(req, "steps", 0) or 0)
+                if st > 0:
+                    step_tag = f" · {st}步"
+        except Exception:
+            step_tag = ""
+        return f"生成 {req.seconds:g} 秒 ({frames}帧) 有声视频{step_tag}"
     eng = (getattr(req, "swap_engine", "ref2va") or "ref2va").strip().lower()
     prefix = "Viggle 视频编辑" if eng == "viggle_edit" else ("Viggle 换人" if eng == "viggle_swap" else "视频换人")
     return f"{prefix} (5秒试片)" if getattr(req, "duration_mode", "preview_5s") == "preview_5s" else f"{prefix} (全长输出)"
