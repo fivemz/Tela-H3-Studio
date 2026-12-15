@@ -280,6 +280,7 @@ html[data-theme="dark"] .xray-slider-row input[type="range"]::-webkit-slider-thu
 }
 .pkg:hover { border-color: var(--line-hover); }
 .pkg.on { border-color: var(--blue); background: var(--blue-s); }
+  .pkg.pkg-hl { border-color: var(--amber); box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.18); }
 
 .cat-row {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;

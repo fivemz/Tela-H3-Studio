@@ -41,6 +41,19 @@ export function openModal(id) {
   document.getElementById(id)?.classList?.add('open');
 }
 
+export function openModelsHighlight(pkgId) {
+  if (pkgId) store.mgrPkgs.add(pkgId);
+  openModal('modelsModal');
+  if (!pkgId) return;
+  setTimeout(() => {
+    const card = document.querySelector(`#mgrPkgGrid .pkg[data-pkg="${pkgId}"]`);
+    if (!card) return;
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    card.classList.add('pkg-hl');
+    setTimeout(() => card.classList.remove('pkg-hl'), 2600);
+  }, 80);
+}
+
 export function closeModal(id, opts = {}) {
   const modal = document.getElementById(id);
   if (!modal) return;
@@ -455,7 +468,7 @@ export function renderModelManager() {
     const allInst = pkgIds.every(id => catById[id]?.installed);
     const missGb = pkgIds.reduce((a, id) => a + (catById[id]?.installed ? 0 : (catById[id]?.size_gb || 0)), 0);
     return `
-      <div class="pkg ${on ? 'on' : ''}" onclick="togglePkg('${p.id}')">
+      <div class="pkg ${on ? 'on' : ''}" data-pkg="${p.id}" onclick="togglePkg('${p.id}')">
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <strong style="font-size:13.5px;">${p.title}</strong>
           <span class="badge ${allInst ? 'b-green' : (on ? 'b-blue' : '')}">${allInst ? '文件已齐' : (on ? '已选' : '未选')}</span>
@@ -1469,6 +1482,7 @@ export const restartForStudioUpdate = triggerUpdateRestart;
 registerActions({
   ModalHost,
   openModal,
+  openModelsHighlight,
   closeModal,
   initModalHost,
   _updatePromptExpandStats,

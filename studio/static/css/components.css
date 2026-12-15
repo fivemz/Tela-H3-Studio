@@ -392,7 +392,7 @@ details.fold summary .sub { float: right; margin-left: 8px; font-size: 11px; fon
   background: var(--soft); cursor: pointer; transition: 0.15s; position: relative;
 }
 .gal-card:hover, .gal-card.active { border-color: var(--blue); }
-.gal-th { min-height: 76px; max-height: 148px; aspect-ratio: 16 / 9; background: #0F172A; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.gal-th { width: 100%; margin: 0 auto; min-height: 76px; max-height: 148px; aspect-ratio: 16 / 9; background: var(--soft); position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; }
 .gal-th.gal-portrait { aspect-ratio: 3 / 4; max-height: 164px; }
 .gal-th.gal-square { aspect-ratio: 1 / 1; max-height: 144px; }
 .gal-th.gal-landscape { aspect-ratio: 16 / 9; }

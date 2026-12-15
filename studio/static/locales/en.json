@@ -4963,5 +4963,13 @@
   "队列任务已完成": "Queue tasks completed",
   "队列任务已结束": "Queue finished",
   "霓虹雨夜反光": "neon rain reflections",
-  "项失败": "failed"
+  "项失败": "failed",
+  "图像模式": "image mode",
+  "已下载": "Downloaded",
+  "已自动降级为视频底座单帧": "Fell back to video base model single frame",
+  "已降级单帧": "Using single frame fallback",
+  "当前手动指定视频底座单帧": "Currently using manually selected video base single frame",
+  "手动指定": "manual selection",
+  "换背景建议": "Background swap suggestion",
+  "蒙版白": "Mask white"
 }

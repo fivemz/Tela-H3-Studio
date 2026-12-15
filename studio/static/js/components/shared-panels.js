@@ -716,18 +716,24 @@ export function updateImgEngineBadge() {
   const isAuto = ckpt === 'auto';
   const hitsH3Img = !isInpaint && (isAuto ? !!m.has_h3_image_dit : ckpt.toLowerCase().includes('image'));
   const hasAny = (m.available_dit || []).length > 0;
+  const hasH3Image = !!m.has_h3_image_dit;
+  const installedCkpts = m.available_dit || [];
+  const installedLoras = m.available_loras || [];
+  const hasRef2va = installedCkpts.some(x => x.role === 'ref2va' || /ref2va/i.test(x.filename || ''));
+  const hasPika = installedLoras.some(x => /pika.*ref2va/i.test(x.filename || ''));
+  const chip = (ok, name) => `<span class="badge ${ok ? 'b-green' : 'b-red'}" style="margin:0 2px;font-weight:500;">${name} ${ok ? '已下载' : '未下载'}</span>`;
   ['bImgEngineBadge', 'pImgEngineBadge'].forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
     if (isInpaint) {
-      el.className = 'badge b-blue';
-      el.textContent = '局部重绘 · Ref2VA + Pika';
+      el.className = 'badge ' + (hasRef2va && hasPika ? 'b-green' : 'b-amber');
+      el.textContent = (hasRef2va && hasPika) ? '局部重绘 · Ref2VA + Pika 就绪' : '局部重绘 · 缺少 Ref2VA 或 Pika';
     } else if (hitsH3Img) {
       el.className = 'badge b-green';
       el.textContent = '默认原生 H3-Image · 6步 PDD';
     } else if (hasAny) {
       el.className = 'badge b-amber';
-      el.textContent = isAuto ? '已自动降级：视频底座单帧' : '已手动指定：视频底座单帧';
+      el.textContent = isAuto ? '缺少 H3-Image · 已降级单帧' : '手动指定：视频底座单帧';
     } else {
       el.className = 'badge b-red';
       el.textContent = '尚未安装生图模型';
@@ -738,18 +744,18 @@ export function updateImgEngineBadge() {
     if (!el) return;
     if (isInpaint) {
       el.style.color = 'var(--blue)';
-      el.textContent = '静帧局部重绘 / FaceFix 自动匹配 Ref2VA 底座 + Pika LoRA。';
+      el.innerHTML = `静帧局部重绘 / FaceFix 自动匹配 <b>Ref2VA 底座 + Pika LoRA</b>：${chip(hasRef2va, 'Ref2VA')}${chip(hasPika, 'Pika LoRA')} <a href="javascript:void(0)" style="color:var(--blue);text-decoration:underline;" onclick="openModelsHighlight('swap')">模型管家</a><br><span style="color:var(--ink-3);">换背景建议 denoise 0.9–1.0；蒙版白=重绘、黑=锁死。</span>`;
     } else if (hitsH3Img) {
       el.style.color = 'var(--ink-3)';
-      el.innerHTML = '图像模式默认优先使用 <b>原生 H3-Image</b>（6 步极速 4–16MP）；仅在未安装 H3-Image 时才自动向下降级为视频底座出单帧。';
+      el.innerHTML = `图像模式默认优先使用 <b>原生 H3-Image</b>（6 步 · 4–16MP）：${chip(true, 'H3-Image')} 已就绪。`;
     } else if (hasAny) {
-      el.style.color = 'var(--amber)';
+      el.style.color = isAuto ? 'var(--amber)' : 'var(--ink-3)';
       el.innerHTML = isAuto
-        ? '本机未检测到原生 H3-Image，已自动向下降级为视频底座单帧模式。<a href="javascript:void(0)" style="color:var(--blue);text-decoration:underline;margin-left:6px;" onclick="openModal(\'modelsModal\')">去模型管家下载 H3-Image</a>'
-        : '当前已手动指定视频底座出单帧；如需 6 步 16MP 原生体验，请将主模型切回「自动（默认优先 H3-Image）」。';
+        ? `图像模式：${chip(hasH3Image, 'H3-Image')}，已自动降级为视频底座单帧。 <a href="javascript:void(0)" style="color:var(--blue);text-decoration:underline;" onclick="openModelsHighlight('image')">去模型管家下载</a>`
+        : `当前手动指定视频底座单帧；${chip(hasH3Image, 'H3-Image')}。 <a href="javascript:void(0)" style="color:var(--blue);text-decoration:underline;" onclick="openModelsHighlight('image')">模型管家</a>`;
     } else {
       el.style.color = 'var(--red)';
-      el.innerHTML = '尚未安装生图底座，请打开「模型管家」勾选 16MP 超清生图（原生 H3-Image）。';
+      el.innerHTML = `尚未安装生图底座：${chip(false, 'H3-Image')} <a href="javascript:void(0)" style="color:var(--blue);text-decoration:underline;" onclick="openModelsHighlight('image')">去模型管家下载</a>`;
     }
   });
 }
