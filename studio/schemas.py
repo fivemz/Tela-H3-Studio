@@ -253,6 +253,7 @@ class AiWritePromptReq(MigratedModel):
     image_submode: str = "standard"
     facefix: bool = False
     aspect: str = ""
+    language: str = ""
 
 
 class PolishPromptReq(MigratedModel):

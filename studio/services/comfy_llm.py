@@ -1107,6 +1107,19 @@ def _build_h3_image_system_prompt(
     return " ".join(parts)
 
 
+def _image_caption_language_rule(ui_language: str = "") -> str:
+    """Local: still-image captions follow the notes language instead of forcing English."""
+    lang = (ui_language or "").strip().lower()
+    fallback = "English" if lang.startswith("en") else "Chinese (Simplified)"
+    return (
+        " Write the final still-image caption in the SAME LANGUAGE as the user's notes: "
+        "Chinese notes → Chinese caption, English notes → English caption; if the notes mix languages, "
+        f"use the dominant one; if there are no notes, use {fallback}. "
+        "Keep <Picture N> tags, proper nouns, brand names and any quoted on-screen text exactly as written; "
+        "do not translate them."
+    )
+
+
 # ==============================================================================
 # Route Service Implementations
 # ==============================================================================
@@ -1541,7 +1554,7 @@ def run_ai_write_prompt(req: AiWritePromptReq) -> dict[str, Any]:
         aspect=req.aspect,
         notes_line=notes_line,
         is_vision=True,
-    )
+    ) + _image_caption_language_rule(req.language)
 
     post_fn = app_attr("_post_chat_completion", _post_chat_completion)
     req_mod = app_attr("requests", requests)
@@ -1738,6 +1751,9 @@ def run_polish_prompt(req: PolishPromptReq) -> dict[str, Any]:
             facefix=req.facefix,
             aspect=req.aspect,
             is_vision=False,
+        ) + (
+            " Write the final still-image caption in the SAME LANGUAGE as the user's input text; "
+            "do not translate it. Keep <Picture N> tags and any quoted on-screen text exactly as written."
         )
 
     payload: dict[str, Any] = {
@@ -1778,6 +1794,7 @@ __all__ = [
     "_execute_h3_skill_chat",
     "_extract_llm_content",
     "_frame_label_font",
+    "_image_caption_language_rule",
     "_image_to_data_uri",
     "_inline_phrase",
     "_is_within",

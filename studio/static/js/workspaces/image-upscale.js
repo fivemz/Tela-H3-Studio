@@ -160,7 +160,7 @@ export async function aiImagePrompt(btn) {
     const res = state.image.refs.length > 0
       ? await callApiJson('/api/ai-write-prompt', {
           method: 'POST',
-          body: JSON.stringify({ mode: 'image', images: state.image.refs.map(x => x.path), user_text: state.image.prompt, image_submode: submode, facefix, aspect })
+          body: JSON.stringify({ mode: 'image', images: state.image.refs.map(x => x.path), user_text: state.image.prompt, language: i18n.language || '', image_submode: submode, facefix, aspect })
         })
       : await callApiJson('/api/polish-prompt', {
           method: 'POST',
