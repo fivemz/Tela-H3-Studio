@@ -34,6 +34,8 @@ import {
   loadPromptBank,
   bindRefAutocomplete,
   bindDropZones,
+  updateDialogueHint,
+  initDialogueHighlight,
 } from './components/media-prompt.js';
 import {
   syncImgField,
@@ -94,6 +96,8 @@ export async function bootStudioApp() {
   syncAllSearchSelects();
   store._workspacePrefsReady = true;
   schedulePreview(true);
+  updateDialogueHint(state.video.prompt || '');
+  initDialogueHighlight();
   syncLayoutStickyOffsets();
   startHwWatch();
   if (store.appStatus?.config?.auto_check_update !== false) {

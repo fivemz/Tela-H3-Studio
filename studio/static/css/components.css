@@ -64,6 +64,14 @@ input:focus, select:focus, textarea:focus {
   background: #fff; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(37,99,235,0.10);
 }
 textarea { resize: vertical; line-height: 1.55; }
+  /* Dialogue highlight overlay: sits above the textarea, transparent text, coloured spans only. */
+  .prompt-highlight-wrap { position: relative; }
+  .prompt-highlight-wrap > textarea { position: relative; z-index: 1; }
+  .prompt-highlight { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; border-radius: 9px; }
+  .prompt-highlight-inner { position: relative; box-sizing: border-box; white-space: pre-wrap; overflow-wrap: break-word; word-break: break-word; color: transparent; background: transparent; }
+  .prompt-highlight-inner .dh { border-radius: 3px; }
+  .dh-toggle { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; cursor: pointer; white-space: nowrap; font-weight: 400; }
+  .dh-toggle input { width: auto; margin: 0; }
 .lbl {
   font-size: 12px; font-weight: 600; color: var(--ink-2);
   margin-bottom: 5px; display: flex; align-items: center; justify-content: space-between; gap: 6px;

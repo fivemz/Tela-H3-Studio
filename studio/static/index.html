@@ -510,11 +510,19 @@
           <div style="display:flex;gap:5px;">
             <button type="button" class="btn btn-sm" onclick="openPromptGuideModal('video')">提示词参考</button>
             <button class="btn btn-sm" onclick="insertCutSymbol()" title="插入 || 分窗符：仅在需要分段接力生成时使用；不加 || 默认整段一次直出">+ ||</button>
+            <button class="btn btn-sm" onclick="insertDialogueTemplate()" title="插入一句官方格式台词：模型只识别 <d> 里的逐字台词">+ 台词</button>
             <button type="button" class="btn btn-sm prompt-exp-btn" onclick="openPromptExpand('bVidPrompt','视频分镜提示词')">⤢ 放大</button>
             <button class="btn btn-sm btn-blue" onclick="aiVideoPrompt(this)">AI 帮我写</button>
           </div>
         </div>
-        <textarea id="bVidPrompt" rows="3" placeholder="描述镜头运动、主体动作、环境氛围与想要的声音或台词..." oninput="syncVidField('prompt', this.value)" onblur="captureDraftPrompt('video', this.value)"></textarea>
+        <div class="prompt-highlight-wrap">
+          <textarea id="bVidPrompt" rows="3" placeholder="描述镜头运动、主体动作、环境氛围；要说话就写 (S1) says: <d>[Chinese] 台词</d>..." oninput="syncVidField('prompt', this.value)" onblur="captureDraftPrompt('video', this.value)"></textarea>
+          <div class="prompt-highlight" aria-hidden="true"><div class="prompt-highlight-inner"></div></div>
+        </div>
+        <div class="sub" id="bVidDialogueHint" data-i18n-skip style="margin-top:5px;line-height:1.5;">
+          <span data-dialogue-hint-text>台词格式：(S1) says: &lt;d&gt;[Chinese] 台词&lt;/d&gt;。只让角色“在说话”却不写 &lt;d&gt; 台词，模型只会发出含糊人声。</span>
+          <label class="dh-toggle"><input type="checkbox" data-dialogue-highlight-toggle checked /> 台词高亮</label>
+        </div>
         <details class="ph-fold" data-prompt-kind="video">
           <summary><span class="ph-sum-l">提示词复用 <span class="sub mono ph-cnt"></span></span><button type="button" class="btn btn-sm" style="padding:2px 8px;font-size:11px;" onclick="event.preventDefault();event.stopPropagation();saveCurrentPrompt('video', this)">+ 保存当前</button></summary>
           <div class="ph-body"></div>
@@ -1162,7 +1170,15 @@
           </details>
           <div id="pVidPromptWrap">
             <div class="lbl" style="gap:8px;flex-wrap:wrap;"><span>正向提示词</span><div style="display:flex;gap:8px;align-items:center;"><button type="button" class="btn btn-sm prompt-exp-btn" onclick="openPromptExpand('pVidPrompt','正向提示词（专业工作台）')">⤢ 放大</button><label style="font-weight:400;display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="pvKeepRaw" checked /> 保持原剧本纯净（不自动拼接英文前缀）</label></div></div>
-            <textarea id="pVidPrompt" rows="4" placeholder="支持中文精细分镜脚本、|| 切镜符或官方 H3 英文三段/六段式..." oninput="syncVidField('prompt', this.value)" onblur="captureDraftPrompt('video', this.value)"></textarea>
+            <div class="prompt-highlight-wrap">
+              <textarea id="pVidPrompt" rows="4" placeholder="支持中文精细分镜脚本、|| 切镜符或官方 H3 英文三段/六段式；台词写 (S1) says: <d>[Chinese] 台词</d>..." oninput="syncVidField('prompt', this.value)" onblur="captureDraftPrompt('video', this.value)"></textarea>
+              <div class="prompt-highlight" aria-hidden="true"><div class="prompt-highlight-inner"></div></div>
+            </div>
+            <div class="sub" id="pVidDialogueHint" data-i18n-skip style="margin-top:5px;line-height:1.5;">
+              <span data-dialogue-hint-text>台词格式：(S1) says: &lt;d&gt;[Chinese] 台词&lt;/d&gt;。不写 &lt;d&gt; 台词，音频只会是含糊人声或环境声。</span>
+              <button type="button" class="btn btn-sm" style="padding:1px 7px;font-size:11px;margin-left:6px;" onclick="insertDialogueTemplate()">+ 台词模板</button>
+              <label class="dh-toggle"><input type="checkbox" data-dialogue-highlight-toggle checked /> 台词高亮</label>
+            </div>
             <details class="ph-fold" data-prompt-kind="video">
               <summary><span class="ph-sum-l">提示词复用 <span class="sub mono ph-cnt"></span></span><button type="button" class="btn btn-sm" style="padding:2px 8px;font-size:11px;" onclick="event.preventDefault();event.stopPropagation();saveCurrentPrompt('video', this)">+ 保存当前</button></summary>
               <div class="ph-body"></div>

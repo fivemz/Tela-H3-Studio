@@ -6,7 +6,7 @@ import { state, PIKA_6STEP_KNOTS } from '../core/store-schema.js';
 import { esc, numOr, toast, setFieldHint, registerActions, invokeAction, secToFrames, getActiveCanvasSize, _refreshCustomSizeUi, buildThumbUrl } from '../core/binding-actions.js';
 import { callApiJson, callStartTaskWatch } from '../core/api-stream.js';
 import { _refreshChainedUpscaleUi, expandStep, getSwapCtaLabel, inferLoraFamilyJs, inferVideoTargetRoleJs, refreshCompatibilitySelects, refreshOom, renderExtraLoras, setMode, syncSearchSelect, syncSparkReblockReuse, updateStepSummaries } from '../components/shared-panels.js';
-import { _dropDimPill, _normalizeRefmodItems, _refChipOrdHtml, attachRefReorderHandlers, buildSwapTemplateText, captureDraftPrompt, openRefmodModal, pickFile, renderSwapAiInputsSummary, renderSwapExtraList, renderSwapExtras, resolveSwapExtraRoles, syncSwapExtraRole, thumbAttrs } from '../components/media-prompt.js';
+import { _dropDimPill, _normalizeRefmodItems, _refChipOrdHtml, attachRefReorderHandlers, buildSwapTemplateText, captureDraftPrompt, openRefmodModal, pickFile, renderSwapAiInputsSummary, renderSwapExtraList, renderSwapExtras, resolveSwapExtraRoles, syncSwapExtraRole, thumbAttrs, updateDialogueHint, refreshDialogueHighlights } from '../components/media-prompt.js';
 export { resolveSwapExtraRoles, renderSwapAiInputsSummary, syncSwapExtraRole, renderSwapExtras, renderSwapExtraList, buildSwapTemplateText };
 
 function _vsGetI18n() {
@@ -1032,7 +1032,7 @@ export function onVidDurPreset(prefix, val) {
 }
 
 export function syncVidField(field, val, opts = {}) {
-  if (field === 'prompt') { state.video.prompt = val; _vsSetValPair('bVidPrompt', 'pVidPrompt', val); }
+  if (field === 'prompt') { state.video.prompt = val; _vsSetValPair('bVidPrompt', 'pVidPrompt', val); updateDialogueHint(val); refreshDialogueHighlights(); }
   if (field === 'aspect') { state.video.aspect = val; _vsSetValPair('bVidAspect', 'pVidAspect', val); }
   if (field === 'mp') { state.video.mp = val; _vsSetValPair('bVidMp', 'pVidMp', val); }
   if (field === 'seconds') {
@@ -1085,6 +1085,7 @@ export function syncVidField(field, val, opts = {}) {
     }
     _vsSetElVal('pVidAudio', val);
     document.getElementById('pvAudioFileWrap')?.classList.toggle('hidden', val !== 'custom_file');
+    updateDialogueHint(state.video.prompt || '');
   }
   if (field === 'lora') {
     state.video.lora = val;
@@ -1476,7 +1477,7 @@ export function renderShotCards() {
           ${shots.length > 1 ? `<button type="button" class="btn btn-sm" onclick="state.video.shots.splice(${i},1);renderShotCards();updateStepSummaries();schedulePreview()">×</button>` : ''}
         </div>
       </div>
-      <textarea rows="2" placeholder="描述第 ${i + 1} 镜画面、运镜、动作与声景..." oninput="syncShotField(${i},'prompt',this.value)">${esc(sh.prompt || '')}</textarea>
+      <textarea rows="2" placeholder="描述第 ${i + 1} 镜画面、运镜、动作与声景；台词写 (S1) says: &lt;d&gt;[Chinese] 台词&lt;/d&gt;..." oninput="syncShotField(${i},'prompt',this.value)">${esc(sh.prompt || '')}</textarea>
       <div class="shot-card-ft">${ftHtml}</div>
       ${shotRefStripHtml}${pillsHtml}${shotOpsHtml}
     </div>`;
@@ -1715,6 +1716,7 @@ export async function aiVideoPrompt(btn, opts = {}) {
   }
 }
 export function insertCutSymbol() { syncVidField('prompt', (state.video.prompt ? state.video.prompt.trimEnd() + '\n|| ' : '第一段画面描述...\n|| 第二段画面描述...')); }
+
 export function fillVidTemplate() {
   const sub = state.video.submode || 'standard';
   if (sub === 'dub') return syncVidField('prompt', 'Ambient soundscape and crisp synchronized foley matching the on-screen motion.');
@@ -1739,7 +1741,7 @@ export function fillVidTemplate() {
     ].join('\n'));
     return;
   }
-  const baseBody = 'integrated_multimodal_description:\n[Shot 1] Medium cinematic tracking shot, ...\n\noverall_soundscape:\nNatural ambient environment sounds and crisp physical foley.\n\nnon_diegetic_music:\nN/A';
+  const baseBody = 'integrated_multimodal_description:\n[Shot 1] Medium cinematic tracking shot, ...\n(S1) says: <d>[Chinese] 在这里写一句短台词</d>\n\noverall_soundscape:\nNatural ambient environment sounds and crisp physical foley.\n\nnon_diegetic_music:\nN/A';
   if (sub === 'fl2va') {
     const sec = Number(state.video.seconds || 5);
     const eff = ((typeof secToFrames === 'function' ? secToFrames(sec) : Math.max(22, Math.round(sec * 24))) / 24).toFixed(2);

@@ -1082,6 +1082,137 @@ export function buildSwapTemplateText({ style, target, role, subjectLead, resolv
   return `Replace ${target} in <Video 1> with ${role} from <Picture 1>${extraClause}, keeping the exact face, hairstyle, skin tone, and clothing from <Picture 1> consistent in every frame, repeating the same actions and timing, and keeping the ${others} from <Video 1>.${noteClause}`;
 }
 
+export function insertDialogueTemplate() {
+  const tpl = '(S1) says: <d>[Chinese] 在这里写一句短台词</d>';
+  const cur = (state.video.prompt || '').trimEnd();
+  const next = cur ? cur + '\n' + tpl : tpl;
+  invokeAction('syncVidField', 'prompt', next);
+  updateDialogueHint(next);
+  toast('已插入台词模板：把“在这里写一句短台词”换成实际台词，一句一镜、6–12 个汉字最稳');
+}
+
+export function updateDialogueHint(text) {
+  const hasDialogue = /<d>[\s\S]*?<\/d>/i.test(text || '');
+  const audioMode = state.video.audioMode || 'generate';
+  const warn = !hasDialogue && audioMode === 'generate';
+  const base = '台词格式：(S1) says: <d>[Chinese] 台词</d>。只让角色“在说话”却不写 <d> 台词，模型只会发出含糊人声。';
+  const warnText = '⚠ 当前提示词没有 <d>…</d> 台词：AI 生成音频可能只有环境声或含糊人声。点“+ 台词”插入实际台词。';
+  ['bVidDialogueHint', 'pVidDialogueHint'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const span = el.querySelector('[data-dialogue-hint-text]');
+    if (span) span.textContent = warn ? warnText : base;
+    el.style.color = warn ? '#B45309' : '';
+  });
+}
+
+/* ---- dialogue highlight: colour (S1), (S2)... segments in the prompt ----
+   A transparent overlay above the textarea mirrors its typography and scroll;
+   only the coloured span backgrounds are visible, so typing/selection stay native. */
+const DH_PALETTE = [
+  'rgba(37,99,235,0.20)',   // S1 blue
+  'rgba(16,185,129,0.20)',  // S2 green
+  'rgba(245,158,11,0.24)',  // S3 amber
+  'rgba(236,72,153,0.20)',  // S4 pink
+  'rgba(139,92,246,0.20)',  // S5 violet
+  'rgba(6,182,212,0.20)',   // S6 cyan
+  'rgba(244,63,94,0.18)',   // S7 rose
+  'rgba(132,204,22,0.20)'   // S8 lime
+];
+const DH_KEY = 'tela.dialogueHighlight';
+const DH_RE = /(?:[(（]\s*(S\d+)\s*[)）]|(S\d+)\s*(?:says?|说|说道|低声说|轻声说|小声说)?\s*[:：])[^\n<]{0,48}?<d>[\s\S]*?<\/d>|<d>[\s\S]*?<\/d>/gi;
+let _dhRaf = 0;
+
+function dhEscape(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function dialogueHighlightHtml(text) {
+  const src = String(text || '');
+  let out = '', last = 0, m;
+  DH_RE.lastIndex = 0;
+  while ((m = DH_RE.exec(src))) {
+    if (m.index > last) out += dhEscape(src.slice(last, m.index));
+    const seg = m[0];
+    const sm = /[(（]\s*(S\d+)\s*[)）]/i.exec(seg) || /^\s*(S\d+)\s*(?:says?|说|说道|低声说|轻声说|小声说)?\s*[:：]/i.exec(seg);
+    const num = sm ? parseInt(sm[1].slice(1), 10) : 0;
+    const color = num > 0 ? DH_PALETTE[(num - 1) % DH_PALETTE.length] : 'rgba(148,163,184,0.20)';
+    out += `<span class="dh" data-speaker="${num > 0 ? 'S' + num : ''}" style="background:${color}">${dhEscape(seg)}</span>`;
+    last = m.index + seg.length;
+  }
+  out += dhEscape(src.slice(last));
+  return out;
+}
+
+function dialogueHighlightEnabled() {
+  try { return localStorage.getItem(DH_KEY) !== '0'; } catch { return true; }
+}
+
+function renderDialogueHighlight(id) {
+  const ta = document.getElementById(id);
+  if (!ta) return;
+  const layer = ta.closest('.prompt-highlight-wrap')?.querySelector('.prompt-highlight-inner');
+  if (!layer) return;
+  const cs = getComputedStyle(ta);
+  const bt = parseFloat(cs.borderTopWidth) || 0, br = parseFloat(cs.borderRightWidth) || 0;
+  const bb = parseFloat(cs.borderBottomWidth) || 0, bl = parseFloat(cs.borderLeftWidth) || 0;
+  layer.style.fontFamily = cs.fontFamily;
+  layer.style.fontSize = cs.fontSize;
+  layer.style.fontWeight = cs.fontWeight;
+  layer.style.fontStyle = cs.fontStyle;
+  layer.style.lineHeight = cs.lineHeight;
+  layer.style.letterSpacing = cs.letterSpacing;
+  layer.style.textTransform = cs.textTransform;
+  layer.style.textIndent = cs.textIndent;
+  layer.style.tabSize = cs.tabSize;
+  layer.style.padding = cs.padding;
+  layer.style.borderStyle = 'solid';
+  layer.style.borderColor = 'transparent';
+  layer.style.borderWidth = `${bt}px ${br}px ${bb}px ${bl}px`;
+  layer.style.width = `${Math.max(0, ta.clientWidth + bl + br)}px`;
+  layer.style.minHeight = `${Math.max(0, ta.clientHeight + bt + bb)}px`;
+  layer.innerHTML = dialogueHighlightHtml(ta.value);
+  layer.style.transform = `translate(${-ta.scrollLeft}px, ${-ta.scrollTop}px)`;
+}
+
+export function refreshDialogueHighlights() {
+  if (!dialogueHighlightEnabled()) return;
+  if (typeof requestAnimationFrame !== 'function') return;
+  if (_dhRaf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(_dhRaf);
+  _dhRaf = requestAnimationFrame(() => {
+    _dhRaf = 0;
+    ['bVidPrompt', 'pVidPrompt'].forEach(renderDialogueHighlight);
+  });
+}
+
+function setDialogueHighlightEnabled(on) {
+  try { localStorage.setItem(DH_KEY, on ? '1' : '0'); } catch {}
+  document.querySelectorAll('[data-dialogue-highlight-toggle]').forEach(cb => { cb.checked = !!on; });
+  document.querySelectorAll('.prompt-highlight').forEach(el => { el.style.display = on ? '' : 'none'; });
+  if (on) refreshDialogueHighlights();
+}
+
+export function initDialogueHighlight() {
+  if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+  const on = dialogueHighlightEnabled();
+  document.querySelectorAll('[data-dialogue-highlight-toggle]').forEach(cb => {
+    cb.checked = on;
+    if (typeof cb.addEventListener === 'function') cb.addEventListener('change', () => setDialogueHighlightEnabled(cb.checked));
+  });
+  document.querySelectorAll('.prompt-highlight').forEach(el => { if (el && el.style) el.style.display = on ? '' : 'none'; });
+  ['bVidPrompt', 'pVidPrompt'].forEach(id => {
+    const ta = document.getElementById(id);
+    if (!ta || typeof ta.addEventListener !== 'function') return;
+    ta.addEventListener('scroll', () => {
+      const layer = ta.closest && ta.closest('.prompt-highlight-wrap')?.querySelector('.prompt-highlight-inner');
+      if (layer) layer.style.transform = `translate(${-ta.scrollLeft}px, ${-ta.scrollTop}px)`;
+    });
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => refreshDialogueHighlights()).observe(ta);
+  });
+  refreshDialogueHighlights();
+}
+
+
 registerActions({
   loadPromptBank,
   getPromptTextByKind,
@@ -1133,4 +1264,8 @@ registerActions({
   renderSwapExtras,
   renderSwapExtraList,
   buildSwapTemplateText,
+  insertDialogueTemplate,
+  updateDialogueHint,
+  refreshDialogueHighlights,
+  initDialogueHighlight,
 });

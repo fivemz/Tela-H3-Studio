@@ -978,6 +978,7 @@ export function setMode(m, persist = false) {
   invokeAction('syncBeginnerRecipeSelect');
   invokeAction('updateBeginnerSyncBanner');
   invokeAction('schedulePreview', true);
+  invokeAction('refreshDialogueHighlights');
   syncLayoutStickyOffsets();
   if (persist) callApiJson('/api/settings', { method: 'POST', body: JSON.stringify({ user_ui_mode: m }) }).catch(() => {});
 }
@@ -1004,6 +1005,7 @@ export function setTask(t) {
   syncBatchUiFromState();
   invokeAction('updateBeginnerSyncBanner');
   invokeAction('schedulePreview', true);
+  invokeAction('refreshDialogueHighlights');
   syncLayoutStickyOffsets();
 }
 
